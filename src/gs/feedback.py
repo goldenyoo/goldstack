@@ -46,6 +46,7 @@ from importlib import metadata
 from pathlib import Path
 
 from . import config, frontmatter, git
+from .state import atomic_write
 
 FEEDBACK_DIR = ".goldstack/feedback"
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -540,14 +541,8 @@ def _prepare_dir(repo: Path) -> None:
 
 def _write_draft(path: Path, meta: Mapping[str, frontmatter.Value], body: str, local: str) -> None:
     head = "\n".join(f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in meta.items())
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")  # 0600: 가리기 전 줄에 비밀이 있을 수 있다
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as f:
-            f.write(f"---\n{head}\n---\n{body}\n{LOCAL_MARKER}\n{local}\n")
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    # 0600: 가리기 전 줄에 비밀이 있을 수 있다
+    atomic_write(path, f"---\n{head}\n---\n{body}\n{LOCAL_MARKER}\n{local}\n", prefix=".tmp-", errors="replace")
 
 
 def _split_draft(text: str) -> tuple[dict[str, frontmatter.Value], str, str]:
@@ -665,14 +660,7 @@ def _gh(repo: Path, target: str, *args: str) -> str:
 
 
 def _save_send_state(path: Path, data: dict) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            json.dump(data, out)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    atomic_write(path, json.dumps(data), prefix=".tmp-")
 
 
 def _release_parts(value: str) -> tuple[int, ...] | None:

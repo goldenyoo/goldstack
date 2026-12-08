@@ -524,14 +524,8 @@ def _isolation_lines(st) -> list[str]:
     return risks + [f"- 마무리: {warning}" for warning in st.finish.get("isolation_warnings", [])]
 
 
-def isolation_risks(r) -> str:
-    """격리 경고만으로 된 `### 남은 위험` 절. 경고가 없으면 빈 문자열이다. 보고서는 관찰 표를 더한 remaining_risks를 쓴다."""
-    risks = _isolation_lines(r.st)
-    return "### 남은 위험\n\n" + "\n".join(risks) + "\n\n" if risks else ""
-
-
 def remaining_risks(r) -> str:
-    """`### 남은 위험` 절: 격리 경고 줄(isolation_risks와 같다) 다음에 worker 관찰 표(observation_table). 둘 다 없으면 절이 없다.
+    """`### 남은 위험` 절: 격리 경고 줄(_isolation_lines) 다음에 worker 관찰 표(observation_table). 둘 다 없으면 절이 없다.
 
     둘 다 gs가 state·로그에서 원본 그대로 싣는다. 판단 모델 요약을 거치지 않는다.
     """

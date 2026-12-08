@@ -219,7 +219,6 @@ class VerdictLinkTest(unittest.TestCase):
         text = report.remaining_risks(self.r)
         self.assertTrue(text.startswith("### 남은 위험\n\n- 01: 격리 경고\n\n"), text)
         self.assertIn(TABLE_HEAD + "| 01 | 관찰 A | 리뷰 판정 없음 |\n| 01 | 관찰 B | 리뷰 판정 없음 |\n\n", text)
-        self.assertEqual(report.isolation_risks(self.r), "### 남은 위험\n\n- 01: 격리 경고\n\n")  # 옛 함수는 그대로
         self.ts.isolation_warnings = []
         self.ts.log = ""
         self.assertEqual(report.remaining_risks(SimpleNamespace(st=self.st, order=["01"], rundir=self.r.rundir / "none")), "")

@@ -8,7 +8,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import TextIO
 
-from . import adapters, version
+from . import adapters, ps, version
 
 LIMIT = "machine-wide-lock: 프로세스 확인 직후 시작되는 gs go까지 막지는 못한다."
 
@@ -44,12 +44,8 @@ def _is_go(command: str) -> bool:
 
 
 def running_go() -> list[int]:
-    cp = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True,
-                        text=True, timeout=10, stdin=subprocess.DEVNULL)
-    if cp.returncode:
-        raise OSError(cp.stderr.strip() or "ps 실패")
     pids = []
-    for line in cp.stdout.splitlines():
+    for line in ps.lines("pid=,args="):
         fields = line.strip().split(None, 1)
         if len(fields) == 2 and fields[0].isdigit():
             pid = int(fields[0])

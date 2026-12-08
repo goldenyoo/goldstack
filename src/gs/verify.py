@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import IO, Callable
 from urllib.parse import quote
 
-from . import metrics
+from . import metrics, ps
 from .feature import WORK
 
 GRACE = 5.0  # SIGTERM 뒤 SIGKILL까지 기다리는 초
@@ -415,11 +415,8 @@ def _group_alive(pgid: int) -> bool:
 
 def _ps() -> list[tuple[int, int, str, str]]:
     """[(pid, 프로세스 그룹, stat, 명령줄)]. ps가 실패하면 예외다."""
-    cp = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,pgid=,stat=,command="], capture_output=True, stdin=subprocess.DEVNULL, timeout=PS_SECONDS)
-    if cp.returncode:
-        raise OSError(f"ps 종료 코드 {cp.returncode}: {cp.stderr.decode('utf-8', errors='replace').strip()}")
     rows = []
-    for line in cp.stdout.decode("utf-8", errors="replace").split("\n"):
+    for line in ps.lines("pid=,pgid=,stat=,command=", timeout=PS_SECONDS):
         parts = line.split(None, 3)
         if len(parts) >= 3 and parts[0].isdigit() and parts[1].isdigit():
             rows.append((int(parts[0]), int(parts[1]), parts[2], parts[3] if len(parts) > 3 else ""))

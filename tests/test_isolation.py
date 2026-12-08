@@ -191,7 +191,7 @@ class IsolationCommand(unittest.TestCase):
                 self.assertEqual(len(warnings), 1)
                 state.save(self.root, st)
                 restored = state.load(self.root, "demo")
-                risks = report.isolation_risks(SimpleNamespace(st=restored))
+                risks = report.remaining_risks(SimpleNamespace(st=restored, order=[], rundir=self.root / "none"))
                 self.assertIn("### 남은 위험", risks)
                 self.assertIn(warnings[0], risks)
 

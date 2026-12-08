@@ -41,9 +41,7 @@ import fcntl
 import json
 import os
 import re
-import shutil
 import subprocess
-import tempfile
 import time
 import tomllib
 from dataclasses import dataclass
@@ -52,7 +50,8 @@ from pathlib import Path
 from typing import TextIO
 
 from . import feature as featmod
-from . import git
+from . import git, ps
+from .state import atomic_write
 
 OVERNIGHT_DIR = ".goldstack/overnight"
 ARMED_DIR = f"{OVERNIGHT_DIR}/armed"
@@ -105,13 +104,8 @@ class Session:
 
 def processes() -> dict[int, Process]:
     """{pid: Process}. `ps`가 안 되면 OSError나 SubprocessError."""
-    cp = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,lstart=,command="], capture_output=True,
-                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=PS_TIMEOUT,
-                        env={**os.environ, "LC_ALL": "C"})
-    if cp.returncode != 0:
-        raise OSError(cp.stderr.strip() or f"ps 종료 코드 {cp.returncode}")
     table = {}
-    for line in cp.stdout.splitlines():
+    for line in ps.lines("pid=,ppid=,lstart=,command=", timeout=PS_TIMEOUT, env={"LC_ALL": "C"}):
         m = PS_LINE.fullmatch(line)
         if not m:
             continue
@@ -181,10 +175,8 @@ def _write_marker(root: Path, session: Session) -> None:
     """읽는 쪽이 반쯤 쓴 파일을 보지 않게 rename한다. 세션마다 파일이 달라 다른 세션의 표시를 덮지 않는다."""
     directory = root / ARMED_DIR
     directory.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=directory, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"pid": session.pid, "started": session.started}, f)
-    os.replace(tmp, _marker(root, session.pid))
+    atomic_write(_marker(root, session.pid), json.dumps({"pid": session.pid, "started": session.started}),
+                       suffix=".tmp")
 
 
 def _live_markers(root: Path, table: dict[int, Process]) -> list[Session]:
@@ -363,15 +355,7 @@ def _result_table(lines: list[str]) -> list[int]:
 
 def _replace(path: Path, text: str) -> None:
     """읽는 쪽이 반쯤 쓴 파일을 보지 않게 rename한다."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        shutil.copymode(path, tmp)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    atomic_write(path, text, suffix=".tmp", copymode_from=path)
 
 
 def _reported(lines: list[str]) -> bool:
