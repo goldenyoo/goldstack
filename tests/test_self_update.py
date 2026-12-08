@@ -171,14 +171,16 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f'PID {pid}', err.getvalue())
         installation.assert_not_called()
-        run.assert_called_once_with(['ps', '-axo', 'pid=,args='], capture_output=True,
-                                    text=True, timeout=10, stdin=subprocess.DEVNULL)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ['ps', '-A', '-ww', '-o', 'pid=,args='])
+        self.assertEqual(run.call_args.kwargs['timeout'], 10)
+        self.assertIs(run.call_args.kwargs['stdin'], subprocess.DEVNULL)
 
     def test_ps_excludes_self_and_checks_other_machine_repos(self):
         cp = subprocess.CompletedProcess([], 0, f'{os.getpid()} gs go own\n42 /bin/gs --repo /other go f\n43 gs status\n', '')
         with mock.patch('gs.selfupdate.subprocess.run', return_value=cp) as run:
             self.assertEqual(selfupdate.running_go(), [42])
-        self.assertEqual(run.call_args.args[0], ['ps', '-axo', 'pid=,args='])
+        self.assertEqual(run.call_args.args[0], ['ps', '-A', '-ww', '-o', 'pid=,args='])
 
     def test_ps_failure_is_not_an_empty_process_list(self):
         cp = subprocess.CompletedProcess([], 1, '', 'denied')

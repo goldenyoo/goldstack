@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config, herdr, streamfmt
+from . import config, herdr, ps, streamfmt
 from .adapters import Adapter, WorkerInput
 from .feature import Spec, Ticket, work_rel
 
@@ -320,10 +320,12 @@ def read_exit(job: Job) -> int | None:
 
 def _ps() -> dict[int, tuple[int, int, str, str]]:
     """{pid: (ppid, 프로세스 그룹, stat, 명령줄)}."""
-    cp = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,pgid=,stat=,command="], capture_output=True, text=True,
-                        stdin=subprocess.DEVNULL)
+    try:
+        rows = ps.lines("pid=,ppid=,pgid=,stat=,command=")
+    except (OSError, subprocess.SubprocessError):
+        return {}
     table = {}
-    for line in cp.stdout.splitlines():
+    for line in rows:
         parts = line.split(None, 4)
         if len(parts) >= 4 and parts[0].isdigit() and parts[1].isdigit() and parts[2].isdigit():
             table[int(parts[0])] = (int(parts[1]), int(parts[2]), parts[3], parts[4] if len(parts) > 4 else "")

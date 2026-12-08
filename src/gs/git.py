@@ -284,7 +284,3 @@ def remove_worktree(repo: Path, path: Path, branch: str | None = None) -> None:
     run(repo, "worktree", "prune")
     if branch and branch_exists(repo, branch):
         run(repo, "branch", "-D", branch)
-
-
-def is_clean(wt: Path) -> bool:
-    return out(wt, "status", "--porcelain") == ""

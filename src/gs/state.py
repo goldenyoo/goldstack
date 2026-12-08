@@ -15,6 +15,7 @@ import fcntl
 import json
 import math
 import os
+import shutil
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field
@@ -500,21 +501,33 @@ def load(rundir: Path, feature: str) -> State:
     return st
 
 
+def atomic_write(dest: Path, text: str, *, prefix: str | None = None, suffix: str | None = None,
+                 fsync: bool = False, errors: str = "strict", copymode_from: Path | None = None) -> None:
+    """같은 디렉터리의 임시 파일에 쓰고 rename한다(원자적). 실패하면 임시 파일을 지운다. 파일 모드는 mkstemp의 0600이다.
+
+    `copymode_from`을 주면 그 파일의 모드를 옮긴다.
+    """
+    fd, tmp = tempfile.mkstemp(prefix=prefix, suffix=suffix, dir=dest.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", errors=errors) as f:
+            f.write(text)
+            if fsync:
+                f.flush()
+                os.fsync(f.fileno())
+        if copymode_from is not None:
+            shutil.copymode(copymode_from, tmp)
+        os.replace(tmp, dest)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def save(rundir: Path, st: State) -> None:
     """임시 파일에 쓰고 rename한다(원자적)."""
     rundir.mkdir(parents=True, exist_ok=True)
     st.updated_at = now()
     data = json.dumps(asdict(st), ensure_ascii=False, indent=2, sort_keys=False) + "\n"
-    fd, tmp = tempfile.mkstemp(prefix=".state.", suffix=".tmp", dir=rundir)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path(rundir))
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    atomic_write(path(rundir), data, prefix=".state.", suffix=".tmp", fsync=True)
 
 
 class Locked(Exception):

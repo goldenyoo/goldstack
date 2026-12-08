@@ -128,10 +128,6 @@ def tab_create(sess: str, workspace: str, cwd: Path, label: str) -> dict:
     return call(sess, ["tab", "create", "--workspace", workspace, "--cwd", str(cwd), "--label", label, "--no-focus"])
 
 
-def tab_close(sess: str, tab: str) -> dict:
-    return call(sess, ["tab", "close", tab], empty_ok=True)
-
-
 def pane_split(sess: str, pane: str, cwd: Path, direction: str) -> dict:
     """{pane: {pane_id, …}}: pane을 나눠 새 pane(새 셸)을 연다."""
     return call(sess, ["pane", "split", pane, "--direction", direction, "--cwd", str(cwd), "--no-focus"])
